@@ -523,8 +523,11 @@ def update_assignment(tid):
     if current_user.role!='admin' and x.assigned_to!=current_user.id: abort(403)
     status=request.form.get('status',x.status); note=request.form.get('completion_note','').strip()
     if status not in ['Assigned','In Progress','Completed','Unable to Complete']: abort(400)
-    if status in ['Completed','Unable to Complete'] and not note: flash('A note is required for completed or unable-to-complete tasks.','danger'); return redirect(url_for('assignments'))
-    x.status=status; x.completion_note=note
+    x.status=status
+    # Notes are optional for every status update. Preserve an existing note
+    # when the staff member leaves the optional field blank.
+    if note:
+        x.completion_note=note
     if status=='In Progress' and not x.started_at: x.started_at=datetime.utcnow()
     if status in ['Completed','Unable to Complete']: x.completed_at=datetime.utcnow()
     db.session.commit(); audit('Updated delegated task','delegated_task',x.id); flash('Assignment updated.','success'); return redirect(url_for('assignments'))
