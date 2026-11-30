@@ -1,5 +1,24 @@
 {% extends 'base.html' %}{% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3"><div><h2 class="mb-0">CSSU Indicators Monitoring</h2><div class="text-muted">Monthly indicator monitoring overview</div></div><div class="d-flex flex-wrap gap-2 align-items-center">{% if current_user.role=='admin' %}<a class="btn btn-success" href="{{url_for('export_dashboard_excel')}}">Export Dashboard to Excel (.xlsx)</a>{% endif %}<form class="d-flex gap-2"><input class="form-control" type="month" name="month" value="{{month}}"><button class="btn btn-primary">Refresh</button></form></div></div>
+{% if current_user.role=='admin' %}
+<div class="card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+    <div><h5 class="mb-0">Staff Activity Notifications</h5><div class="small text-muted">Recent updates and changes recorded from staff accounts.</div></div>
+    <span class="badge text-bg-primary">{{staff_notifications|length}} recent activities</span>
+  </div>
+  {% if staff_notifications %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead><tr><th>Date / Time (UTC)</th><th>Staff</th><th>Activity / Change</th><th>Record Type</th><th>Record ID</th></tr></thead>
+      <tbody>{% for item in staff_notifications %}
+      <tr><td class="text-nowrap">{{item.timestamp.strftime('%Y-%m-%d %H:%M:%S') if item.timestamp else ''}}</td><td>{{item.user.full_name if item.user else 'Unknown staff'}}</td><td>{{item.action}}</td><td>{{item.record_type or '—'}}</td><td>{{item.record_id if item.record_id is not none else '—'}}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<div class="text-muted small">No staff updates or changes have been recorded yet.</div>{% endif %}
+  <div class="text-end mt-2"><a href="{{url_for('audit_page')}}" class="btn btn-sm btn-outline-primary">View full Audit Logs</a></div>
+</div>
+{% endif %}
 {% if current_user.role=='admin' %}<div class="d-flex justify-content-end mb-3"><form method="post" action="{{url_for('reset_monitoring_data')}}" onsubmit="return confirm('PERMANENTLY delete all indicator entries and delegated assignments? Staff accounts, categories, indicator definitions, and audit logs will be retained. This cannot be undone.');"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button class="btn btn-outline-danger btn-sm">Reset Indicator Entries & Delegations</button></form></div>{% endif %}
 {% if current_user.role=='admin' %}
 <div class="row g-3 mb-4">

@@ -264,9 +264,17 @@ def dashboard():
         status: sum(category_progress[category][status] for category in category_progress)
         for status in ['Completed', 'Partial', 'Delegated']
     }
+    staff_notifications = []
+    if current_user.role == 'admin':
+        staff_notifications = (AuditLog.query.join(User, AuditLog.user_id == User.id)
+            .filter(User.role == 'staff')
+            .filter(~AuditLog.action.in_(['Signed in', 'Signed out']))
+            .order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
+            .limit(30).all())
     return render_template('dashboard.html',month=month,logs=logs,counts=counts,staff_counts=staff_counts,
         open_count=assignments.count(),staff_engagement_counts=staff_engagement_counts,
-        category_progress=category_progress,progress_totals=progress_totals)
+        category_progress=category_progress,progress_totals=progress_totals,
+        staff_notifications=staff_notifications)
 @app.route('/admin/dashboard/export.xlsx')
 @admin_required
 def export_dashboard_excel():
