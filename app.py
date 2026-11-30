@@ -357,8 +357,14 @@ def tasks():
             flash('Enter a valid date, quantity and indicator.','danger')
             return redirect(url_for('tasks'))
         option=db.session.get(TaskOption,indicator_id)
-        if not option or not option.active or not option.category.active or (option.indicator_type=='admin' and current_user.role!='admin') or qty<0:
+        if not option or not option.active or not option.category or not option.category.active or (option.indicator_type=='admin' and current_user.role!='admin') or qty<0:
             abort(400)
+        if current_user.role != 'admin':
+            assigned = DelegatedTask.query.filter_by(
+                assigned_to=current_user.id, task_option_id=option.id
+            ).first()
+            if not assigned:
+                abort(403)
         status=request.form.get('status','')
         if status not in STATUSES: abort(400)
         note=request.form.get('details','').strip() or (option.notes or '')
@@ -370,9 +376,18 @@ def tasks():
         flash('Indicator record saved.','success')
         return redirect(url_for('tasks'))
     q=TaskLog.query.order_by(TaskLog.task_date.desc(),TaskLog.id.desc())
-    if current_user.role!='admin': q=q.filter_by(staff_id=current_user.id)
     option_q=TaskOption.query.join(Category).filter(TaskOption.active.is_(True),Category.active.is_(True))
-    if current_user.role!='admin': option_q=option_q.filter(TaskOption.indicator_type=='regular')
+    if current_user.role!='admin':
+        # Staff may view and enter only indicators specifically delegated to them.
+        assigned_option_ids = db.session.query(DelegatedTask.task_option_id).filter(
+            DelegatedTask.assigned_to == current_user.id,
+            DelegatedTask.task_option_id.isnot(None)
+        )
+        q=q.filter(
+            TaskLog.staff_id == current_user.id,
+            TaskLog.task_option_id.in_(assigned_option_ids)
+        )
+        option_q=option_q.filter(TaskOption.id.in_(assigned_option_ids))
     options=option_q.order_by(Category.name,TaskOption.task_name).all()
     return render_template('tasks.html',logs=q.limit(250).all(),
         categories=Category.query.filter_by(active=True).order_by(Category.name).all(),options=options,today=philippines_today())
